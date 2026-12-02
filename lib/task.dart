@@ -1,23 +1,31 @@
 class Task {
-  final String id;
+  final int? id;
   final String title;
   final bool isDone;
+  final String? updatedAt;
+  final bool isSynced;
 
   const Task({
-    required this.id,
+    this.id,
     required this.title,
     this.isDone = false,
+    this.updatedAt,
+    this.isSynced = false,
   });
 
   Task copyWith({
-    String? id,
+    int? id,
     String? title,
     bool? isDone,
+    String? updatedAt,
+    bool? isSynced,
   }) {
     return Task(
       id: id ?? this.id,
       title: title ?? this.title,
       isDone: isDone ?? this.isDone,
+      updatedAt: updatedAt ?? this.updatedAt,
+      isSynced: isSynced ?? this.isSynced,
     );
   }
 }

@@ -1,43 +1,73 @@
 import 'package:flutter/foundation.dart';
 import 'task.dart';
+import 'task_repository.dart';
 
 class TaskProvider extends ChangeNotifier {
-  final List<Task> _tasks = [];
+  final TaskRepository _repository = TaskRepository();
 
-  List<Task> get tasks => List.unmodifiable(_tasks);
+  List<Task> _tasks = [];
+  bool _isLoading = false;
+  bool _isSyncing = false;
 
-  int get completedCount => _tasks.where((task) => task.isDone).length;
+  List<Task> get tasks => _tasks;
+  bool get isLoading => _isLoading;
+  bool get isSyncing => _isSyncing;
 
-  int get uncompletedCount =>
-      _tasks.where((task) => !task.isDone).length;
+  int get completedCount => _tasks.where((t) => t.isDone).length;
+  int get pendingCount => _tasks.where((t) => !t.isDone).length;
+  int get unsyncedCount => _tasks.where((t) => !t.isSynced).length;
 
-  void addTask(String title) {
+  Future<void> loadTasks() async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      _tasks = await _repository.getTasks();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> addTask(String title) async {
     final trimmed = title.trim();
     if (trimmed.isEmpty) return;
 
     final newTask = Task(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
       title: trimmed,
       isDone: false,
+      isSynced: false,
     );
-    _tasks.add(newTask);
-    notifyListeners();
+
+    await _repository.insertTask(newTask);
+    await loadTasks();
   }
 
-  void toggleTask(String id) {
-    final index = _tasks.indexWhere((task) => task.id == id);
-    if (index == -1) return;
+  Future<void> toggleTask(Task task) async {
+    if (task.id == null) return;
 
-    final current = _tasks[index];
-    _tasks[index] = current.copyWith(isDone: !current.isDone);
-    notifyListeners();
+    await _repository.updateTaskStatus(task.id!, !task.isDone);
+    await loadTasks();
   }
 
-  void deleteTask(String id) {
-    final removed = _tasks.any((task) => task.id == id);
-    if (!removed) return;
+  Future<void> deleteTask(Task task) async {
+    if (task.id == null) return;
 
-    _tasks.removeWhere((task) => task.id == id);
+    await _repository.deleteTask(task.id!);
+    await loadTasks();
+  }
+
+  Future<void> syncTasks() async {
+    _isSyncing = true;
     notifyListeners();
+
+    try {
+      await Future.delayed(const Duration(milliseconds: 500));
+      await _repository.syncAllTasks();
+      await loadTasks();
+    } finally {
+      _isSyncing = false;
+      notifyListeners();
+    }
   }
 }
